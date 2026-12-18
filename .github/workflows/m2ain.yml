@@ -1,0 +1,50 @@
+name: Build AP
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Pack ChessAssist-apk.zip
+        run: |
+          mkdir -p dist/ChessAssist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ChessAssist/ChessAssist.apk
+          cp README.md dist/ChessAssist/README.md
+          cd dist
+          zip -r ChessAssist-apk.zip ChessAssist
+          unzip -l ChessAssist-apk.zip
+
+      - name: Upload artifact (fallback)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChessAssist-apk
+          path: dist/ChessAssist-apk.zip
+
+      - name: Publish zip to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: dist/ChessAssist-apk.zip
